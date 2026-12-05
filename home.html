@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Servidor de Arquivos</title>
+    <link rel="stylesheet" href="style.css"> 
+</head>
+<body>
+
+    <!-- Header simples com Título e Subtítulo explicando a manipulação dos arquivos. -->
+    <header>
+        <h1>Projeto de Redes de Computadores</h1>
+        <p>Manipule os arquivos do seu computador como desejar!</p>
+    </header>
+
+
+    <!-- Aqui o usuário verá um botão de pesquisa e uma lista dos arquivos do seu computador, assim ele poderá manipular e 
+    filtrar os itens presentes na lista por tipo, tempo ou pasta. -->
+    <div id="pesquisa-arq">
+        <svg stroke="currentColor" fill="#4e252c" stroke-width="0" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></svg>
+        <input type="text" id="busca-txt" placeholder="Buscar...">
+        <button id="busca-btn">Buscar</button>
+    </div>
+
+    <div id="lista-arq">
+        <ul></ul>
+    </div>
+
+
+</body>
+</html>
