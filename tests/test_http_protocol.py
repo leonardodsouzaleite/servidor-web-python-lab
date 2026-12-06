@@ -66,6 +66,21 @@ class ReadHTTPRequestTests(unittest.TestCase):
         with self.assertRaises(HTTPRequestError):
             self.read_from_wire([b"GET //example.com/ HTTP/1.1\r\nHost: localhost\r\n\r\n"])
 
+    def test_post_without_content_length_returns_411(self):
+        with self.assertRaises(HTTPRequestError) as context:
+            self.read_from_wire([b"POST / HTTP/1.1\r\nHost: localhost\r\n\r\n"])
+        self.assertEqual(context.exception.status, 411)
+
+    def test_body_above_limit_returns_413_before_waiting_for_payload(self):
+        from http_protocol import MAX_REQUEST_BODY_BYTES
+        with self.assertRaises(HTTPRequestError) as context:
+            self.read_from_wire([
+                b"POST / HTTP/1.1\r\nContent-Length: "
+                + str(MAX_REQUEST_BODY_BYTES + 1).encode()
+                + b"\r\n\r\n"
+            ])
+        self.assertEqual(context.exception.status, 413)
+
 
 class MultipartTests(unittest.TestCase):
     def test_extracts_binary_file_without_text_decoding(self):
@@ -115,6 +130,31 @@ class SaveUploadTests(unittest.TestCase):
             with self.assertRaises(HTTPRequestError) as context:
                 save_uploaded_file(root, "/../../outside/", "x.txt", b"x")
             self.assertEqual(context.exception.status, 403)
+
+    def test_interrupted_http_upload_returns_400_without_publishing_partial_file(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            server, client = socket.socketpair()
+            wire = (
+                b"POST / HTTP/1.1\r\nHost: localhost\r\n"
+                b"Content-Type: multipart/form-data; boundary=broken\r\n"
+                b"Content-Length: 100\r\n\r\nshort-body"
+            )
+            with patch.object(WebServerMT, "STORAGE_ROOT", root):
+                worker = threading.Thread(target=WebServerMT.handle_client, args=(server, ("local", 1)))
+                worker.start()
+                client.sendall(wire)
+                client.shutdown(socket.SHUT_WR)
+                response = bytearray()
+                while True:
+                    chunk = client.recv(4096)
+                    if not chunk:
+                        break
+                    response.extend(chunk)
+                worker.join(timeout=2)
+            client.close()
+            self.assertIn(b"HTTP/1.1 400 Bad Request", response)
+            self.assertEqual(list(root.iterdir()), [])
 
     def test_upload_http_handler_returns_303_and_saves_file(self):
         with TemporaryDirectory() as temp:
