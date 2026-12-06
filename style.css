@@ -1,0 +1,50 @@
+* {
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+}
+
+
+#pesquisa-arq{
+  display:flex;
+  align-items:center;
+  background-color:#e0d0d3;
+  border:solid 2px #4e252c;
+  border-radius: 3px;
+  width:304px;
+  height:37px;
+  overflow:hidden;
+}
+
+#busca-txt{
+  flex:1;
+  min-width:0;
+  background-color:transparent;
+  padding:0 6px;
+  font-size:18px;
+  border:none;
+  height:100%;
+}
+
+#busca-btn{
+  border:none;
+  height:100%;
+  width:70px;
+  font-weight:bold;
+  color:#e0d0d3;
+  background:#4e252c;
+  cursor:pointer;
+}
+
+#pesquisa-arq svg{
+  flex:none;
+  width:28px;
+  height:28px;
+  margin-left:3px;
+  color:#c7d7d7;
+}
+
+#pesquisa-arq:focus-within{
+  outline:2px solid #49111c;
+  outline-offset:2px;
+}
