@@ -403,8 +403,7 @@ def _send_http_error(connection_socket: socket.socket, error: HTTPRequestError) 
 def handle_upload(connection_socket: socket.socket, request) -> None:
     content_type = request.headers.get("content-type", "")
     filename, file_bytes = parse_multipart_file(request.body, content_type, field_name="file")
-    with _STORAGE_LOCK:
-    with _FILE_ACTION_LOCK:
+    with _STORAGE_LOCK, _FILE_ACTION_LOCK:
         saved_path = save_uploaded_file(STORAGE_ROOT, request.target, filename, file_bytes)
     location = upload_redirect_target(request.target)
     send_response(
@@ -417,7 +416,6 @@ def handle_upload(connection_socket: socket.socket, request) -> None:
     LOGGER.info("Upload recebido: %s (%d bytes)", saved_path.name, len(file_bytes))
 
 
-def handle_client(connection_socket: socket.socket, address: tuple[str, int]) -> None:
 def _action_error(status: int, reason: str, message: str) -> HTTPRequestError:
     return HTTPRequestError(status, reason, message)
 
@@ -571,27 +569,37 @@ def handle_client(connection_socket: socket.socket, address: tuple[str, int]):
                     _send_http_error(connection_socket, error)
                 return
             if content_type.startswith("application/x-www-form-urlencoded"):
-                if urlsplit(request.target).path not in {
-                    "/__action/mkdir",
-                    "/__action/delete",
-                    "/__action/rename",
-                }:
-                    send_response(
-                        connection_socket,
-                        404,
-                        "Not Found",
-                        _error_body(404, "Not Found", "Ação não encontrada."),
-                    )
-                    return
                 try:
-                    with _STORAGE_LOCK:
-                        redirect_path = _handle_file_action(request)
-                    send_response(
+                    fields = parse_qs(request.body.decode("utf-8"), keep_blank_values=True)
+                    if "path" in fields:
+                        if urlsplit(request.target).path not in {
+                            "/__action/mkdir",
+                            "/__action/delete",
+                            "/__action/rename",
+                        }:
+                            send_response(
+                                connection_socket,
+                                404,
+                                "Not Found",
+                                _error_body(404, "Not Found", "Ação não encontrada."),
+                            )
+                            return
+                        with _STORAGE_LOCK:
+                            redirect_path = _handle_file_action(request)
+                        send_response(
+                            connection_socket,
+                            303,
+                            "See Other",
+                            b"",
+                            extra_headers=(f"Location: {_directory_url(redirect_path)}".encode("ascii"),),
+                        )
+                    else:
+                        handle_file_action(connection_socket, request)
+                    return
+                except UnicodeDecodeError:
+                    _send_http_error(
                         connection_socket,
-                        303,
-                        "See Other",
-                        b"",
-                        extra_headers=(f"Location: {_directory_url(redirect_path)}".encode("ascii"),),
+                        HTTPRequestError(400, "Bad Request", "Corpo de formulário inválido."),
                     )
                 except HTTPRequestError as error:
                     _send_http_error(connection_socket, error)
@@ -603,12 +611,6 @@ def handle_client(connection_socket: socket.socket, address: tuple[str, int]):
                         connection_socket,
                         HTTPRequestError(500, "Internal Server Error", "Não foi possível concluir a ação."),
                     )
-            if content_type.split(";", 1)[0].strip() == "application/x-www-form-urlencoded":
-                try:
-                    handle_file_action(connection_socket, request)
-                except HTTPRequestError as error:
-                    _send_http_error(connection_socket, error)
-                return
             send_response(connection_socket, 415, "Unsupported Media Type", _error_body(415, "Unsupported Media Type", "Tipo de conteúdo POST não suportado."))
             return
 

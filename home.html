@@ -3,18 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Servidor de Arquivos</title>
+    <title>Gerenciador de arquivos</title>
     <link rel="stylesheet" href="/__static/style.css">
 </head>
 <body>
     <header class="page-header">
-        <h1>Projeto de Redes de Computadores</h1>
-        <p>Manipule os arquivos do seu computador como desejar!</p>
+        <h1>Gerenciador de arquivos</h1>
+        <p>Organize os arquivos e as pastas armazenados no servidor.</p>
     </header>
 
     <main class="drive">
         <div class="top-actions">
-            <form class="search" method="get" action="/">
+            <form class="search" method="get" action="/" aria-label="Buscar arquivos e pastas">
                 <label class="sr-only" for="search">Buscar arquivos</label>
                 <span aria-hidden="true" class="search-icon">⌕</span>
                 <input id="search" type="search" name="q" placeholder="Buscar..." value="__QUERY__">
@@ -22,14 +22,14 @@
                 <button type="submit">Buscar</button>
             </form>
 
-            <form class="new-folder" method="post" action="/__action/mkdir">
-                <input type="hidden" name="path" value="__CURRENT_PATH__">
+            <form class="new-folder" method="post" action="/__action/mkdir" aria-label="Criar pasta nesta pasta">
+                <input type="hidden" name="dir" value="/__CURRENT_PATH__">
                 <label class="sr-only" for="folder-name">Nome da nova pasta</label>
                 <input id="folder-name" type="text" name="name" placeholder="Nova pasta" required>
                 <button type="submit">Criar pasta</button>
             </form>
 
-            <form class="upload" method="post" action="__CURRENT_URL__" enctype="multipart/form-data">
+            <form class="upload" method="post" action="__CURRENT_URL__" enctype="multipart/form-data" aria-label="Enviar arquivo para esta pasta">
                 <label class="sr-only" for="upload-file">Arquivo para enviar</label>
                 <input id="upload-file" type="file" name="file" required>
                 <button type="submit">Enviar arquivo</button>
@@ -82,18 +82,21 @@
 
         <section id="selection-actions" class="selection-actions" aria-live="polite" hidden>
             <span id="selection-label"></span>
-            <a id="selected-open" href="#">Abrir</a>
+            <a id="selected-open" href="#" title="Abrir pasta ou arquivo">Abrir item</a>
             <form method="post" action="/__action/rename">
-                <input type="hidden" name="path" class="selected-path">
+                <input type="hidden" name="dir" class="selected-dir">
+                <input type="hidden" name="name" class="selected-name">
                 <label class="sr-only" for="new-name">Novo nome</label>
                 <input id="new-name" type="text" name="new_name" placeholder="Novo nome" required>
                 <button type="submit">Renomear</button>
             </form>
-            <form method="post" action="/__action/delete"
-                  onsubmit="return confirm('Excluir o item selecionado? Pastas precisam estar vazias.');">
-                <input type="hidden" name="path" class="selected-path">
+                        <form method="post" action="/__action/delete"
+                                    onsubmit="return confirm('Excluir o item selecionado? Pastas e todo o seu conteúdo serão removidos.');">
+                                <input type="hidden" name="dir" class="selected-dir">
+                                <input type="hidden" name="name" class="selected-name">
                 <button class="danger-button" type="submit">Excluir</button>
             </form>
+                        <button id="clear-selection" class="secondary-button" type="button">Cancelar seleção</button>
         </section>
     </main>
 
@@ -112,10 +115,15 @@
             const active = [...checkboxes].find((checkbox) => checkbox.checked);
             actions.hidden = !active;
             label.textContent = active
-                ? `Selecionado: ${active.closest(".file-row").querySelector(".file-name").textContent}`
+                ? `Selecionado: ${active.closest(".file-row").querySelector(".file-name").textContent} (${active.closest(".file-row").querySelector(".file-kind").textContent})`
                 : "";
-            document.querySelectorAll(".selected-path").forEach((input) => {
-                input.value = active ? active.closest(".file-row").dataset.path : "";
+            const relativePath = active ? active.closest(".file-row").dataset.path : "";
+            const separator = relativePath.lastIndexOf("/");
+            document.querySelectorAll(".selected-dir").forEach((input) => {
+                input.value = !active || separator < 0 ? "/" : `/${relativePath.slice(0, separator)}`;
+            });
+            document.querySelectorAll(".selected-name").forEach((input) => {
+                input.value = active ? relativePath.slice(separator + 1) : "";
             });
             document.getElementById("selected-open").href = active
                 ? active.closest(".file-row").dataset.url
@@ -134,6 +142,13 @@
                 checkbox.checked = true;
                 updateSelection();
             });
+        });
+
+        document.getElementById("clear-selection").addEventListener("click", () => {
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+            updateSelection();
         });
     </script>
 </body>
