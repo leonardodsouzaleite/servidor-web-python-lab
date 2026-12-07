@@ -45,6 +45,16 @@ O limite máximo de corpo está configurado em 256 MiB (\`MAX_REQUEST_BODY_BYTES
 | \`431 Request Header Fields Too Large\` | Cabeçalho acima do limite |
 | \`501 Not Implemented\` | Uso de \`Transfer-Encoding: chunked\` |
 
-## Integração com a Pessoa 3
+## Listagem e ações de arquivos
 
-O parser também entrega o corpo completo para requisições \`POST\` \`application/x-www-form-urlencoded\`. A Pessoa 3 deve tratar essas requisições em \`/__action/mkdir\`, \`/__action/delete\` e \`/__action/rename\`, interpretar \`request.body\` (por exemplo com \`urllib.parse.parse_qs\`) e responder com \`303 See Other\` para o diretório de origem. O despacho dessas rotas está sinalizado em \`WebServerMT.handle_client()\`.
+O gerenciador exibe o conteúdo de \`storage/\`, não os arquivos do computador do navegador nem os arquivos-fonte do servidor. \`GET /\` abre a raiz do armazenamento; diretórios podem ser abertos pelos links da lista e arquivos podem ser baixados/abertos pelo navegador. A interface inclui breadcrumbs, retorno à pasta anterior, busca, filtros de tipo/pasta/data, criação de pasta e upload.
+
+O parser entrega o corpo completo de \`POST\` \`application/x-www-form-urlencoded\`. As rotas abaixo estão integradas ao despacho de \`WebServerMT.handle_client()\` e respondem com \`303 See Other\` ao concluir:
+
+| Rota | Campos do formulário | Comportamento |
+|---|---|---|
+| \`/__action/mkdir\` | \`path\`, \`name\` | Cria uma pasta dentro do caminho indicado |
+| \`/__action/rename\` | \`path\`, \`new_name\` | Renomeia o item indicado sem sobrescrever outro |
+| \`/__action/delete\` | \`path\` | Exclui um arquivo ou uma pasta vazia |
+
+\`path\` é relativo a \`storage/\` (use \`.\` para a raiz). Caminhos fora do armazenamento são recusados; pastas não vazias não são excluídas recursivamente. Erros de validação, conflito e acesso são retornados como respostas HTTP apropriadas.
