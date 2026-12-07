@@ -4,29 +4,137 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Servidor de Arquivos</title>
-    <link rel="stylesheet" href="style.css"> 
+    <link rel="stylesheet" href="/__static/style.css">
 </head>
 <body>
-
-    <!-- Header simples com Título e Subtítulo explicando a manipulação dos arquivos. -->
-    <header>
+    <header class="page-header">
         <h1>Projeto de Redes de Computadores</h1>
         <p>Manipule os arquivos do seu computador como desejar!</p>
     </header>
 
+    <main class="drive">
+        <div class="top-actions">
+            <form class="search" method="get" action="/">
+                <label class="sr-only" for="search">Buscar arquivos</label>
+                <span aria-hidden="true" class="search-icon">⌕</span>
+                <input id="search" type="search" name="q" placeholder="Buscar..." value="__QUERY__">
+                <input type="hidden" name="folder" value="__CURRENT_PATH__">
+                <button type="submit">Buscar</button>
+            </form>
 
-    <!-- Aqui o usuário verá um botão de pesquisa e uma lista dos arquivos do seu computador, assim ele poderá manipular e 
-    filtrar os itens presentes na lista por tipo, tempo ou pasta. -->
-    <div id="pesquisa-arq">
-        <svg stroke="currentColor" fill="#4e252c" stroke-width="0" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></svg>
-        <input type="text" id="busca-txt" placeholder="Buscar...">
-        <button id="busca-btn">Buscar</button>
-    </div>
+            <form class="new-folder" method="post" action="/__action/mkdir">
+                <input type="hidden" name="path" value="__CURRENT_PATH__">
+                <label class="sr-only" for="folder-name">Nome da nova pasta</label>
+                <input id="folder-name" type="text" name="name" placeholder="Nova pasta" required>
+                <button type="submit">Criar pasta</button>
+            </form>
 
-    <div id="lista-arq">
-        <ul></ul>
-    </div>
+            <form class="upload" method="post" action="__CURRENT_URL__" enctype="multipart/form-data">
+                <label class="sr-only" for="upload-file">Arquivo para enviar</label>
+                <input id="upload-file" type="file" name="file" required>
+                <button type="submit">Enviar arquivo</button>
+            </form>
+        </div>
 
+        <form class="filters" method="get" action="/">
+            <label>
+                Tipo
+                <select name="type">
+                    __TYPE_OPTIONS__
+                </select>
+            </label>
+            <label>
+                Pasta
+                <select name="folder">
+                    __FOLDER_OPTIONS__
+                </select>
+            </label>
+            <label>
+                De
+                <input type="date" name="after" value="__AFTER__">
+            </label>
+            <label>
+                Até
+                <input type="date" name="before" value="__BEFORE__">
+            </label>
+            <input type="hidden" name="q" value="__QUERY__">
+            <button type="submit">Filtrar</button>
+            <a class="clear-filters" href="__CURRENT_URL__">Limpar</a>
+        </form>
 
+        <nav class="breadcrumbs" aria-label="Caminho da pasta">
+            __PARENT_LINK__
+            __BREADCRUMBS__
+        </nav>
+
+        <section class="file-manager" aria-label="Arquivos">
+            <div class="list-heading">
+                <h2>Meus arquivos</h2>
+                <span>__ITEM_COUNT__ itens</span>
+            </div>
+            <div class="file-head" aria-hidden="true">
+                <span></span><span>Nome</span><span>Modificado</span><span>Tamanho</span>
+            </div>
+            <ul class="file-list">
+                __ITEMS__
+            </ul>
+        </section>
+
+        <section id="selection-actions" class="selection-actions" aria-live="polite" hidden>
+            <span id="selection-label"></span>
+            <a id="selected-open" href="#">Abrir</a>
+            <form method="post" action="/__action/rename">
+                <input type="hidden" name="path" class="selected-path">
+                <label class="sr-only" for="new-name">Novo nome</label>
+                <input id="new-name" type="text" name="new_name" placeholder="Novo nome" required>
+                <button type="submit">Renomear</button>
+            </form>
+            <form method="post" action="/__action/delete"
+                  onsubmit="return confirm('Excluir o item selecionado? Pastas precisam estar vazias.');">
+                <input type="hidden" name="path" class="selected-path">
+                <button class="danger-button" type="submit">Excluir</button>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        const checkboxes = document.querySelectorAll(".select-item");
+        const actions = document.getElementById("selection-actions");
+        const label = document.getElementById("selection-label");
+
+        function updateSelection() {
+            const selected = [...checkboxes].filter((checkbox) => checkbox.checked);
+            if (selected.length > 1) {
+                selected.slice(0, -1).forEach((checkbox) => {
+                    checkbox.checked = false;
+                });
+            }
+            const active = [...checkboxes].find((checkbox) => checkbox.checked);
+            actions.hidden = !active;
+            label.textContent = active
+                ? `Selecionado: ${active.closest(".file-row").querySelector(".file-name").textContent}`
+                : "";
+            document.querySelectorAll(".selected-path").forEach((input) => {
+                input.value = active ? active.closest(".file-row").dataset.path : "";
+            });
+            document.getElementById("selected-open").href = active
+                ? active.closest(".file-row").dataset.url
+                : "#";
+            checkboxes.forEach((checkbox) => {
+                checkbox.closest(".file-row").classList.toggle("selected", checkbox.checked);
+            });
+        }
+
+        checkboxes.forEach((checkbox) => {
+            checkbox.addEventListener("change", updateSelection);
+            checkbox.closest(".file-row").addEventListener("click", (event) => {
+                if (event.target.closest("input")) return;
+                const link = event.target.closest(".file-name");
+                if (link) event.preventDefault();
+                checkbox.checked = true;
+                updateSelection();
+            });
+        });
+    </script>
 </body>
 </html>
